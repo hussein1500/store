@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>متجر القطع الإلكترونية</title>
+  <meta name="theme-color" content="#f4f3fa">
+  <script src="js/prefs.js"></script>
+  <meta name="description" content="لوحات تحكم وحساسات ومكونات إلكترونية للطلب المباشر عبر واتساب.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%235b4cf0'/%3E%3Cpath d='M7 16h5l3-6 4 12 3-6h3' fill='none' stroke='white' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;700&display=swap">
+  <link rel="stylesheet" href="vendor/lenis.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#catalog">انتقل إلى المنتجات</a>
+
+  <header class="top" id="topbar">
+    <div class="bar">
+      <a class="brand" href="#top">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M7 16h5l3-6 4 12 3-6h3"/></svg>
+        <span data-name></span>
+      </a>
+      <nav class="links" aria-label="الرئيسية">
+        <span class="pill" aria-hidden="true"></span>
+        <a href="#top" data-sec="hero">الرئيسية</a>
+        <a href="#catalog" data-sec="catalog">المنتجات</a>
+        <a href="#how" data-sec="how">طريقة الطلب</a>
+        <a href="#contact" data-sec="contact">تواصل معنا</a>
+      </nav>
+      <div class="tools">
+        <button class="icon-btn" type="button" id="theme-toggle" aria-label="تبديل المظهر: فاتح أو داكن" title="فاتح / داكن">
+          <svg class="sun-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+          <svg class="moon-off" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+        </button>
+        <button class="icon-btn" type="button" data-open-prefs aria-label="الإعدادات" title="الإعدادات">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+        </button>
+        <button class="cart-btn" type="button" data-open-cart>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9.5" cy="20" r="1.4"/><circle cx="16.5" cy="20" r="1.4"/></svg>
+          <span class="cart-label">السلة</span> <span class="count" data-count>0</span>
+        </button>
+        <button class="menu-btn" type="button" id="menu-btn" aria-expanded="false" aria-controls="menu-panel" aria-label="فتح القائمة">
+          <span aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
+      </div>
+    </div>
+    <nav class="menu-panel" id="menu-panel" aria-label="القائمة" inert>
+      <a href="#top" data-sec="hero">الرئيسية</a>
+      <a href="#catalog" data-sec="catalog">المنتجات</a>
+      <a href="#how" data-sec="how">طريقة الطلب</a>
+      <a href="#contact" data-sec="contact">تواصل معنا</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="promo" id="promo" aria-roledescription="شرائح عرض" aria-label="العروض" hidden>
+      <div class="promo-frame">
+        <div class="promo-track" id="promo-track" aria-live="off"></div>
+      </div>
+      <div class="promo-bar">
+        <div class="promo-nav">
+          <button class="icon-btn" type="button" data-slide="-1" aria-label="العرض السابق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+          <span class="promo-count" id="promo-count" dir="ltr" aria-hidden="true"></span>
+          <button class="icon-btn" type="button" data-slide="1" aria-label="العرض التالي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        </div>
+        <button class="promo-cta" type="button" id="promo-cta"></button>
+      </div>
+      <p class="sr" id="promo-status" role="status"></p>
+    </section>
+
+    <section class="hero" id="hero">
+      <div class="hero-pin">
+        <div class="hero-text">
+          <h1>القطعة الصح، ومشروعك يشتغل.</h1>
+          <p>لوحات وحساسات ومكونات جاهزة للطلب. اختر ما تحتاجه وأرسل طلبك عبر واتساب.</p>
+          <form class="search" id="hero-search" role="search">
+            <label class="sr" for="q1">ابحث عن قطعة</label>
+            <input id="q1" type="search" placeholder="مثال: ESP32 أو حساس حرارة" autocomplete="off">
+            <button class="btn" type="submit">ابحث</button>
+          </form>
+          <div class="popular" id="popular" role="group" aria-label="تصفّح الأقسام"></div>
+          <button class="link" type="button" id="add-kit"></button>
+        </div>
+        <div class="hero-board">
+          <svg viewBox="0 60 640 450" role="img" aria-label="دائرة على لوح تجارب: مقاومة وليد وأسلاك تكتمل مع التمرير">
+            <defs>
+              <pattern id="holes" x="50" y="140" width="20" height="20" patternUnits="userSpaceOnUse"><rect x="7" y="7" width="6" height="6" rx="1" fill="#b9c1bc"/></pattern>
+              <radialGradient id="halo"><stop offset="0" stop-color="#ffcf3f" stop-opacity=".95"/><stop offset=".35" stop-color="#ffcf3f" stop-opacity=".4"/><stop offset="1" stop-color="#ffcf3f" stop-opacity="0"/></radialGradient>
+            </defs>
+            <rect x="34" y="129" width="572" height="374" rx="14" fill="#c8cfca"/>
+            <rect x="34" y="122" width="572" height="374" rx="14" fill="#fdfefd"/>
+            <path d="M60 134H580M60 440H580" stroke="#d63a2f" stroke-width="2.5"/>
+            <path d="M60 186H580M60 484H580" stroke="#1f66c9" stroke-width="2.5"/>
+            <path fill="url(#holes)" d="M50 140H590V180H50zM50 200H590V300H50zM50 320H590V420H50zM50 440H590V480H50z"/>
+            <rect x="34" y="304" width="572" height="12" fill="#e3e8e4"/>
+            <!-- وحدة التغذية -->
+            <rect x="26" y="136" width="104" height="72" rx="6" fill="#23292c"/><rect x="18" y="150" width="30" height="28" rx="3" fill="#c3c9c6"/><circle cx="66" cy="192" r="5" fill="#3ddc84"/><text x="92" y="170" fill="#dfe5e1" font-size="20" font-weight="600" text-anchor="middle">5V</text>
+            <!-- شريحة -->
+            <g><path d="M450 284v52M470 284v52M490 284v52M510 284v52M530 284v52M550 284v52" stroke="#aab3ae" stroke-width="6"/><rect x="438" y="292" width="124" height="36" rx="4" fill="#23292c"/><circle cx="450" cy="318" r="3.5" fill="#59635f"/></g>
+            <!-- مكثف -->
+            <g><circle cx="130" cy="370" r="27" fill="#24384f"/><circle cx="130" cy="370" r="21" fill="#c3c9c6"/><path d="M130 356v28M116 370h28" stroke="#8e9895" stroke-width="2"/></g>
+            <g id="h-res"><path d="M200 250H320" stroke="#aab3ae" stroke-width="5" stroke-linecap="round"/><rect x="222" y="234" width="76" height="32" rx="15" fill="#dcc197"/><path d="M238 235v30M254 236v28M268 236v28" stroke="#b8342b" stroke-width="7"/><path d="M284 235v30" stroke="#d9b45a" stroke-width="6"/></g>
+            <g id="h-led"><path d="M326 190V250M354 190V230L360 250" stroke="#aab3ae" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M306 190V120a34 34 0 0 1 68 0v70z" fill="#e0a713"/><path id="h-lit" d="M306 190V120a34 34 0 0 1 68 0v70z" fill="#ffe27a" opacity="0"/><rect x="298" y="184" width="84" height="15" rx="4" fill="#c98f06"/><path d="M322 168V122a18 18 0 0 1 9-15" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".8"/></g>
+            <circle id="h-halo" cx="340" cy="140" r="190" fill="url(#halo)" opacity="0"/>
+            <path class="wire" id="h-w1" pathLength="1" d="M200 150C150 160 150 225 200 230" stroke="#d63a2f"/>
+            <path class="wire" id="h-w2" pathLength="1" d="M360 270C400 330 500 280 480 170" stroke="#20282a"/>
+            <path class="wire" id="h-w3" pathLength="1" d="M200 350C250 400 360 420 440 350" stroke="#1a8f55"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="catalog" id="catalog">
+      <div class="cat-head">
+        <h2>المنتجات</h2>
+        <div class="cat-tools">
+          <label class="sr" for="q2">ابحث في المنتجات</label>
+          <input id="q2" type="search" placeholder="ابحث بالاسم" autocomplete="off">
+          <label class="sr" for="sort">الترتيب</label>
+          <select id="sort">
+            <option value="">الترتيب المقترح</option>
+            <option value="low">الأقل سعرًا</option>
+            <option value="high">الأعلى سعرًا</option>
+          </select>
+        </div>
+      </div>
+      <div class="chips" id="chips" role="group" aria-label="الأقسام"></div>
+      <p class="result" id="result" aria-live="polite"></p>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <section class="how" id="how" data-steps="0" aria-labelledby="how-title">
+      <div class="how-inner">
+        <div class="how-intro">
+          <p class="how-kicker">بلا حساب ولا دفع مسبق</p>
+          <h2 id="how-title">طلبك جاهز بثلاث خطوات.</h2>
+          <p class="how-lead">تختار القطع، ترسل الطلب على واتساب، وتدفع عند الاستلام.</p>
+          <div class="how-cta">
+            <a class="btn" href="#catalog">ابدأ التسوّق</a>
+            <p>الدفع عند الاستلام · تأكيد الطلب خلال اليوم</p>
+          </div>
+        </div>
+        <ol class="how-steps">
+          <li class="step" style="--i:0">
+            <span class="num">١</span>
+            <div class="step-body">
+              <div class="step-head"><h3>اختر القطع</h3><span class="badge" data-pop style="--d:.65s">أكثر من ٢٠ قطعة</span></div>
+              <p>أضفها إلى السلة وحدّد الكمية. السلة تبقى محفوظة على جهازك.</p>
+            </div>
+          </li>
+          <li class="step" style="--i:1">
+            <span class="num">٢</span>
+            <div class="step-body">
+              <div class="step-head"><h3>أرسل الطلب</h3><span class="badge wa" data-pop style="--d:1.05s">رسالة واتساب جاهزة</span></div>
+              <p>اكتب اسمك وعنوانك، ويُفتح واتساب برسالة فيها القطع والمجموع.</p>
+            </div>
+          </li>
+          <li class="step" style="--i:2">
+            <span class="num">٣</span>
+            <div class="step-body">
+              <div class="step-head"><h3>استلم وادفع</h3><span class="trail"><span class="badge" data-pop style="--d:1.35s">نؤكد معك</span><span class="arr" data-pop style="--d:1.6s" aria-hidden="true">←</span><span class="badge ok-b" data-pop style="--d:1.85s">تدفع عند الاستلام</span></span></div>
+              <p>نتصل بك لتأكيد التوصيل، وتدفع نقدًا حين تصلك القطع.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer id="contact">
+    <div><strong data-name></strong><p>قطع إلكترونية لطلاب الهندسة والهواة وورش الصيانة.</p></div>
+    <div id="contact-info"></div>
+  </footer>
+
+  <dialog id="item" class="item" aria-labelledby="item-title" data-lenis-prevent></dialog>
+
+  <dialog id="cart" class="cart" aria-labelledby="cart-title" data-lenis-prevent>
+    <div class="dlg-head"><h2 id="cart-title">السلة</h2><button class="x" type="button" data-close>إغلاق</button></div>
+    <div id="cart-body"></div>
+  </dialog>
+
+  <dialog id="prefs" class="prefs" aria-labelledby="prefs-title" data-lenis-prevent>
+    <div class="dlg-head"><h2 id="prefs-title">الإعدادات</h2><button class="x" type="button" data-close>إغلاق</button></div>
+    <form id="prefs-form">
+      <fieldset><legend>المظهر</legend><div class="seg">
+        <label><input type="radio" name="theme" value="auto">حسب الجهاز</label>
+        <label><input type="radio" name="theme" value="light">فاتح</label>
+        <label><input type="radio" name="theme" value="dark">داكن</label>
+      </div></fieldset>
+      <fieldset><legend>حجم الخط</legend><div class="seg">
+        <label><input type="radio" name="size" value="md">عادي</label>
+        <label><input type="radio" name="size" value="lg">كبير</label>
+        <label><input type="radio" name="size" value="xl">أكبر</label>
+      </div></fieldset>
+      <fieldset><legend>الحركة والتمرير السلس</legend><div class="seg">
+        <label><input type="radio" name="motion" value="auto">حسب الجهاز</label>
+        <label><input type="radio" name="motion" value="full">تشغيل</label>
+        <label><input type="radio" name="motion" value="reduce">إيقاف</label>
+      </div></fieldset>
+      <div class="row"><p class="hint">تُحفظ اختياراتك على هذا الجهاز.</p><button class="link" type="button" data-prefs-reset>استعادة الافتراضي</button></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="data/store.js"></script>
+  <script src="js/shared.js"></script>
+  <script src="vendor/lenis.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

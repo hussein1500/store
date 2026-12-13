@@ -2,7 +2,7 @@
    كل جزء يعمل فقط إذا وجد عناصره في الصفحة. */
 (function () {
   const { settings: S, categories: CATS, products: PRODUCTS } = window.STORE
-  const PROJECTS = Array.isArray(window.PROJECTS) ? window.PROJECTS : []
+  const PROJECTS = Array.isArray(window.STORE.projects) ? window.STORE.projects : (Array.isArray(window.PROJECTS) ? window.PROJECTS : [])
   const { esc, art, fmt } = window.Shop
   const $ = (q) => document.querySelector(q)
   const byId = (id) => PRODUCTS.find((x) => x.id === id)
@@ -91,8 +91,7 @@
   }
   function totals() {
     const sub = lines().reduce((a, { prod, n }) => a + prod.price * n, 0)
-    const free = S.freeDeliveryFrom > 0 && sub >= S.freeDeliveryFrom
-    const fee = free ? 0 : Number(S.deliveryFee) || 0
+    const fee = Number(S.deliveryFee) || 0
     return { sub, fee, total: sub + fee }
   }
 
@@ -126,12 +125,6 @@
       input.insertAdjacentHTML('afterend', `<p class="err" id="e-${k}" role="alert">${esc(errs[k])}</p>`)
     } else { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby') }
   }
-  function freeHtml(sub) {
-    const from = Number(S.freeDeliveryFrom) || 0
-    if (from <= 0) return ''
-    if (sub >= from) return `<p class="free ok-text">${check}توصيلك مجاني</p>`
-    return `<div class="free"><p>أضف ${esc(fmt(from - sub))} لتحصل على توصيل مجاني.</p><i aria-hidden="true"><b style="transform:scaleX(${(sub / from).toFixed(3)})"></b></i></div>`
-  }
   function renderCart() {
     const L = lines(), body = $('#cart-body')
     if (!L.length) {
@@ -153,7 +146,6 @@
       <div class="sums">
         <div><span>المجموع</span><span>${esc(fmt(t.sub))}</span></div>
         <div><span>التوصيل</span><span>${t.fee ? esc(fmt(t.fee)) : 'مجاني'}</span></div>
-        ${freeHtml(t.sub)}
         <div class="total"><span>الإجمالي</span><span>${esc(fmt(t.total))}</span></div>
       </div>
       <form class="form" id="order" novalidate>

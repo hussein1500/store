@@ -1,11 +1,16 @@
+/* سلوك المتجر وصفحة المشاريع الجاهزة. الملف نفسه يعمل في الصفحتين:
+   كل جزء يعمل فقط إذا وجد عناصره في الصفحة. */
 (function () {
   const { settings: S, categories: CATS, products: PRODUCTS } = window.STORE
+  const PROJECTS = Array.isArray(window.PROJECTS) ? window.PROJECTS : []
   const { esc, art, fmt } = window.Shop
   const $ = (q) => document.querySelector(q)
   const byId = (id) => PRODUCTS.find((x) => x.id === id)
   const catOf = (x) => CATS.find((k) => k.id === x.cat) || { name: '', color: '#5f6b70' }
+  const PAGE = document.body.dataset.page === 'projects' ? 'projects' : 'store'
+  const HOME = PAGE === 'projects' ? 'projects' : 'hero'
 
-  document.title = `${S.name} | قطع إلكترونية`
+  document.title = PAGE === 'projects' ? `المشاريع الجاهزة | ${S.name}` : `${S.name} | قطع إلكترونية`
   document.querySelectorAll('[data-name]').forEach((el) => { el.textContent = S.name })
 
   /* ---------- التمرير السلس: Lenis هو المحرك الوحيد (autoRaf)، ويُوقف من الإعدادات ---------- */
@@ -16,7 +21,6 @@
     if (!window.Lenis) return
     if (!calm() && !lenis) {
       lenis = new window.Lenis({ autoRaf: true, anchors: true })
-      lenis.on('scroll', (l) => drawHero(l.scroll))
       if (document.querySelector('dialog[open]')) lenis.stop()
     } else if (calm() && lenis) { lenis.destroy(); lenis = null }
   }
@@ -26,41 +30,7 @@
     else scrollTo({ top: el.getBoundingClientRect().top + scrollY + offset })
   }
   const check = '<svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
-
-  /* ---------- دائرة الواجهة ---------- */
-  const parts = { res: $('#h-res'), led: $('#h-led'), lit: $('#h-lit'), halo: $('#h-halo'), w1: $('#h-w1'), w2: $('#h-w2'), w3: $('#h-w3') }
-  const short = matchMedia('(max-height: 560px)')
-  let start = 0, range = 1, last = -1
-  const step = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return 1 - (1 - t) ** 3 }
-  function drawHero(y) {
-    const v = calm() || short.matches ? 1 : Math.min(1, Math.max(0, (y - start) / range))
-    if (v === last) return
-    last = v
-    const res = step(v, 0, 0.25), led = step(v, 0.12, 0.4), on = step(v, 0.8, 0.88)
-    parts.res.setAttribute('transform', `translate(${-60 * (1 - res)} ${-105 * (1 - res)}) rotate(${-24 * (1 - res)} 260 250)`)
-    parts.led.setAttribute('transform', `translate(${70 * (1 - led)} ${-45 * (1 - led)}) rotate(${16 * (1 - led)} 340 190)`)
-    ;[['w1', 0.35, 0.55], ['w2', 0.5, 0.76], ['w3', 0.42, 0.66]].forEach(([k, a, b]) => {
-      const t = step(v, a, b)
-      parts[k].style.strokeDashoffset = 1.1 * (1 - t)
-      parts[k].style.opacity = t > 0 ? 1 : 0
-    })
-    parts.lit.style.opacity = on
-    parts.halo.style.opacity = on
-  }
-  // القياس عند تغيّر الحجم فقط، لا أثناء التمرير. الدائرة تبدأ حين يلتصق قسمها تحت الرأس.
-  function measure() {
-    const hero = $('#hero')
-    start = Math.max(0, hero.offsetTop - $('.top').offsetHeight)
-    range = Math.max(1, (hero.offsetHeight - $('.hero-pin').offsetHeight) * 0.85)
-    last = -1
-    drawHero(window.scrollY)
-  }
-  const ro = new ResizeObserver(measure)
-  ro.observe($('#hero')); ro.observe($('#promo'))
-  addEventListener('resize', measure)
-  addEventListener('scroll', () => { if (!lenis) drawHero(window.scrollY) }, { passive: true })
   syncLenis()
-  measure()
 
   /* ---------- الإعدادات ---------- */
   const P = window.Prefs
@@ -73,7 +43,7 @@
     P.set('theme', root.dataset.theme === 'dark' ? 'light' : 'dark')
     toast(root.dataset.theme === 'dark' ? 'الوضع الداكن' : 'الوضع الفاتح')
   })
-  P.onChange(() => { syncLenis(); measure(); promo.sync(); fillPrefs() })
+  P.onChange(() => { syncLenis(); promo.sync(); circuit.sync(); fillPrefs() })
 
   /* ---------- السلة ---------- */
   let cart = {}
@@ -107,7 +77,7 @@
     el.textContent = msg
     el.classList.add('on')
     clearTimeout(toastTimer)
-    toastTimer = setTimeout(() => el.classList.remove('on'), 2200)
+    toastTimer = setTimeout(() => el.classList.remove('on'), Math.max(2200, msg.length * 60))
   }
   function add(id, quiet) {
     const prod = byId(id)
@@ -259,6 +229,7 @@
           <dl class="specs">${Object.entries(x.specs || {}).map(([k, v]) => `<dt>${esc(k)}</dt><dd><bdi>${esc(v)}</bdi></dd>`).join('')}</dl>
           ${stock(x)}
           <div class="buy"><span class="price">${esc(fmt(x.price))}</span>${addBtn(x)}</div>
+          ${usedIn(x)}
         </div>
       </div>
       ${related(x)}`
@@ -277,12 +248,49 @@
       </button>`).join('')}</div></section>`
   }
 
-  /* ---------- عرض المنتجات ---------- */
+  /* ---------- المشاريع الجاهزة: البيانات المشتركة ---------- */
+  const LEVELS = { 1: 'مبتدئ', 2: 'متوسط', 3: 'متقدم' }
+  const lvl = (p) => (LEVELS[p.level] ? p.level : 1)
+  const projHref = (p) => `projects.html#p-${encodeURIComponent(p.id)}`
+  const kitLines = (p) => (p.materials || []).map((m) => ({ m, prod: byId(m.id), qty: Math.max(1, Math.floor(Number(m.qty)) || 1) }))
+  const kitTotal = (p) => kitLines(p).filter(({ prod }) => prod && prod.stock > 0).reduce((a, { prod, qty }) => a + prod.price * qty, 0)
+  const kitMissing = (p) => kitLines(p).some(({ prod }) => !prod || prod.stock <= 0)
+  // «٣ مواد»، «١١ مادة»: صيغة العدد بالعربية
+  const partsLabel = (n) => n === 1 ? 'مادة واحدة' : n === 2 ? 'مادتان' : n <= 10 ? `${n} مواد` : `${n} مادة`
+  const mainArt = (p) => { const x = byId((p.show && p.show[0]) || (p.materials && p.materials[0] && p.materials[0].id)); return x ? art(x) : '' }
+
+  // في نافذة المنتج: المشاريع التي تستخدم هذه القطعة
+  function usedIn(x) {
+    const list = PROJECTS.filter((p) => (p.materials || []).some((m) => m.id === x.id))
+    if (!list.length) return ''
+    return `<div class="used-in"><p>يُستخدم في المشاريع الجاهزة:</p><ul>${list.map((p) => `<li><a href="${PAGE === 'projects' ? `#p-${encodeURIComponent(p.id)}` : projHref(p)}" data-proj-link>${esc(p.title)}</a></li>`).join('')}</ul></div>`
+  }
+
+  function addKit(id, btn) {
+    const p = PROJECTS.find((x) => x.id === id)
+    if (!p) return
+    let added = 0
+    const missing = []
+    for (const { m, prod, qty } of kitLines(p)) {
+      if (!prod || prod.stock <= 0) { missing.push(prod ? prod.name : (m.use || m.id)); continue }
+      let k = 0
+      while (k < qty && add(prod.id, true)) k++
+      added += k
+      if (k < qty) missing.push(prod.name)
+    }
+    if (added) flash(btn)
+    if (added && !missing.length) toast(`أُضيفت مواد «${p.title}» إلى السلة`)
+    else if (added) toast(`أُضيفت المواد المتوفرة. لم تُضف: ${missing.join('، ')}`)
+    else toast('هذه المواد غير متوفرة الآن أو في سلتك بكل الكمية المتوفرة')
+  }
+
+  /* ---------- عرض المنتجات (صفحة المتجر) ---------- */
   const view = { cat: '', q: '', sort: '' }
   const norm = (t) => String(t).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ]/g, '')
   const stock = (x) => x.stock <= 0 ? '<p class="stock out">نفدت الكمية</p>' : x.stock <= 5 ? `<p class="stock low">بقي ${x.stock} فقط</p>` : '<p class="stock">متوفر</p>'
   const addBtn = (x) => `<button class="btn" type="button" data-add="${esc(x.id)}" ${x.stock <= 0 ? 'disabled' : ''} aria-label="أضف ${esc(x.name)} إلى السلة">${x.stock <= 0 ? 'غير متوفر' : 'أضف للسلة'}</button>`
   function render() {
+    if (!$('#grid')) return
     const words = norm(view.q).split(/\s+/).filter(Boolean)
     let list = PRODUCTS.filter((x) => (!view.cat || x.cat === view.cat) && words.every((w) => norm(`${x.name} ${x.desc} ${catOf(x).name} ${Object.values(x.specs || {}).join(' ')}`).includes(w)))
     if (view.sort) list = [...list].sort((a, b) => (view.sort === 'low' ? a.price - b.price : b.price - a.price))
@@ -301,17 +309,22 @@
 
   /* ---------- الأحداث ---------- */
   document.addEventListener('click', (e) => {
+    // رابط مشروع من داخل نافذة المنتج: أغلق النافذة أولًا
+    const link = e.target.closest('a[data-proj-link]')
+    if (link) { link.closest('dialog')?.close(); return }
     const t = e.target.closest('button')
     if (!t) return
     const d = t.dataset
     if ('add' in d) { if (add(d.add, true)) flash(t); else toast('هذه كل الكمية المتوفرة') }
+    else if ('kit' in d) addKit(d.kit, t)
+    else if ('replay' in d) circuit.play()
     else if ('item' in d) openItem(d.item)
     else if ('go' in d) { view.cat = d.go; view.q = $('#q2').value = ''; render(); scrollToEl($('#catalog')) }
     else if ('cat' in d) {
       view.cat = d.cat
       render()
       $(`#chips [data-cat="${CSS.escape(d.cat)}"]`).focus({ preventScroll: true })
-      // عند التصفية من الشريط المثبّت، ارجع إلى أول النتائج
+      // عند التصفية من أسفل القائمة، ارجع إلى أول النتائج
       const chips = $('#chips'), top = chips.getBoundingClientRect().top
       if (top < $('.top').offsetHeight + 2) scrollToEl($('#result'), -(chips.offsetHeight + $('.top').offsetHeight + 8))
     }
@@ -335,41 +348,127 @@
       ;(again || $('#cart [data-close]')).focus()
     }
   })
-  $('#q2').addEventListener('input', (e) => { view.q = e.target.value; render() })
-  $('#sort').addEventListener('change', (e) => { view.sort = e.target.value; render() })
-  $('#hero-search').addEventListener('submit', (e) => {
-    e.preventDefault()
-    view.q = $('#q2').value = $('#q1').value.trim()
-    view.cat = ''
-    render()
-    $('#q1').blur()
-    scrollToEl($('#catalog'))
-  })
 
-  // زر يضيف قطع الدائرة المعروضة في الواجهة
-  const kit = ['breadboard', 'resistors', 'leds', 'jumpers'].map(byId).filter((x) => x && x.stock > 0)
-  if (kit.length) {
-    $('#add-kit').textContent = `أضف قطع هذه الدائرة بسعر ${fmt(kit.reduce((a, x) => a + x.price, 0))}`
-    $('#add-kit').addEventListener('click', () => {
-      const n = kit.filter((x) => add(x.id, true)).length
-      toast(n ? 'أُضيفت قطع الدائرة إلى السلة' : 'هذه كل الكمية المتوفرة')
+  if ($('#grid')) {
+    $('#q2').addEventListener('input', (e) => { view.q = e.target.value; render() })
+    $('#sort').addEventListener('change', (e) => { view.sort = e.target.value; render() })
+    $('#hero-search').addEventListener('submit', (e) => {
+      e.preventDefault()
+      view.q = $('#q2').value = $('#q1').value.trim()
+      view.cat = ''
+      render()
+      $('#q1').blur()
+      scrollToEl($('#catalog'))
     })
-  } else $('#add-kit').hidden = true
+    $('#popular').innerHTML = CATS.slice(0, 4).map((k) => `<button type="button" data-go="${esc(k.id)}" style="--c:${esc(k.color)}"><i class="dot"></i>${esc(k.name)}</button>`).join('')
+  }
 
-  $('#popular').innerHTML = CATS.slice(0, 4).map((k) => `<button type="button" data-go="${esc(k.id)}" style="--c:${esc(k.color)}"><i class="dot"></i>${esc(k.name)}</button>`).join('')
+  /* ---------- بطاقة «المشاريع الجاهزة» في واجهة المتجر ---------- */
+  if ($('#teaser') && PROJECTS.length) {
+    $('#teaser-list').innerHTML = PROJECTS.slice(0, 3).map((p) => `
+      <li><a href="${projHref(p)}">
+        <span class="pic">${mainArt(p)}</span>
+        <span class="t-text"><b>${esc(p.title)}</b><small>${LEVELS[lvl(p)]} · ${partsLabel(kitLines(p).length)}</small></span>
+        <span class="price">${esc(fmt(kitTotal(p)))}</span>
+      </a></li>`).join('')
+    $('#teaser-all').textContent = `كل المشاريع الجاهزة (${PROJECTS.length})`
+    $('#teaser').hidden = false
+  }
 
+  /* ---------- صفحة المشاريع الجاهزة ---------- */
+  function matsHtml(p) {
+    return `<ul class="mats">${kitLines(p).map(({ m, prod, qty }) => {
+      if (!prod) return `<li class="mat is-gone"><span class="pic"></span><span class="mat-text"><b>${esc(m.use || m.id)}</b><small class="out">لم تعد في المتجر</small></span><span class="mat-end"><span class="mat-qty" dir="ltr">×${qty}</span></span></li>`
+      const out = prod.stock <= 0
+      return `<li class="mat${out ? ' is-out' : ''}" style="--c:${esc(catOf(prod).color)}">
+        <span class="pic">${art(prod)}</span>
+        <span class="mat-text"><button type="button" data-item="${esc(prod.id)}">${esc(prod.name)}</button>${m.use ? `<small>${esc(m.use)}</small>` : ''}${out ? '<small class="out">نفدت الكمية حاليًا</small>' : ''}</span>
+        <span class="mat-end"><span class="mat-qty" dir="ltr" aria-label="الكمية ${qty}">×${qty}</span><span class="price">${esc(fmt(prod.price * qty))}</span></span>
+      </li>`
+    }).join('')}</ul>`
+  }
+  function projectHtml(p) {
+    const n = kitLines(p).length, total = kitTotal(p), short = kitMissing(p)
+    const visual = p.featured
+      ? '<div class="p-visual board" data-circuit><button class="link replay" type="button" data-replay>شغّل الدائرة من جديد</button></div>'
+      : `<div class="p-visual collage" aria-hidden="true">${(p.show || kitLines(p).map(({ m }) => m.id)).map(byId).filter(Boolean).slice(0, 3).map((x) => `<span class="tile" style="--c:${esc(catOf(x).color)}">${art(x)}</span>`).join('')}</div>`
+    return `
+      <article class="project${p.featured ? ' is-featured' : ''}" id="p-${esc(p.id)}" aria-labelledby="t-${esc(p.id)}">
+        ${visual}
+        <div class="p-body">
+          <p class="p-meta"><span class="lvl lvl-${lvl(p)}">${LEVELS[lvl(p)]}</span><span>${esc(p.time || '')}</span><span>${partsLabel(n)}</span></p>
+          <h2 id="t-${esc(p.id)}">${esc(p.title)}</h2>
+          <p class="p-desc">${esc(p.desc || '')}</p>
+          <h3 class="mats-title">المواد المستخدمة</h3>
+          ${matsHtml(p)}
+          ${(p.extras || []).length ? `<div class="extras"><p>تحتاج أيضًا (غير متوفرة في المتجر):</p><ul>${p.extras.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+          <div class="p-buy">
+            <p><span>${short ? 'مجموع المواد المتوفرة' : 'مجموع المواد'}</span><span class="price">${esc(fmt(total))}</span></p>
+            <button class="btn" type="button" data-kit="${esc(p.id)}" ${total ? '' : 'disabled'}>أضف كل المواد للسلة</button>
+          </div>
+        </div>
+      </article>`
+  }
+  if ($('#p-list')) {
+    $('#p-list').innerHTML = PROJECTS.map(projectHtml).join('') || '<p class="empty">لا توجد مشاريع بعد.</p>'
+    $('#p-jump').innerHTML = PROJECTS.map((p) => `<a href="#p-${esc(p.id)}"><b>${esc(p.title)}</b><small>${LEVELS[lvl(p)]} · <span class="price">${esc(fmt(kitTotal(p)))}</span></small></a>`).join('')
+    const slot = $('[data-circuit]'), tpl = $('#circuit-tpl')
+    if (slot && tpl) slot.prepend(tpl.content.cloneNode(true))
+  }
+
+  /* ---------- صورة الدائرة: تكتمل حين تظهر (الأسلاك تُرسم، المقاومة والليد ينزلان، الليد يضيء) ---------- */
+  const circuit = (function () {
+    const svg = $('[data-circuit] svg')
+    const api = { play() {}, sync() {} }
+    if (!svg) return api
+    const q = (id) => svg.querySelector(`#${id}`)
+    const parts = { res: q('h-res'), led: q('h-led'), lit: q('h-lit'), halo: q('h-halo'), w1: q('h-w1'), w2: q('h-w2'), w3: q('h-w3') }
+    const step = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return 1 - (1 - t) ** 3 }
+    function draw(v) {
+      const res = step(v, 0, 0.25), led = step(v, 0.12, 0.4), on = step(v, 0.8, 0.88)
+      parts.res.setAttribute('transform', `translate(${-60 * (1 - res)} ${-105 * (1 - res)}) rotate(${-24 * (1 - res)} 260 250)`)
+      parts.led.setAttribute('transform', `translate(${70 * (1 - led)} ${-45 * (1 - led)}) rotate(${16 * (1 - led)} 340 190)`)
+      ;[['w1', 0.35, 0.55], ['w2', 0.5, 0.76], ['w3', 0.42, 0.66]].forEach(([k, a, b]) => {
+        const t = step(v, a, b)
+        parts[k].style.strokeDashoffset = 1.1 * (1 - t)
+        parts[k].style.opacity = t > 0 ? 1 : 0
+      })
+      parts.lit.style.opacity = on
+      parts.halo.style.opacity = on
+    }
+    let raf = 0, seen = false
+    function play() {
+      cancelAnimationFrame(raf)
+      if (calm()) { draw(1); return }
+      const t0 = performance.now(), dur = 2400
+      const tick = (now) => { const v = Math.min(1, (now - t0) / dur); draw(v); if (v < 1) raf = requestAnimationFrame(tick) }
+      draw(0)
+      raf = requestAnimationFrame(tick)
+    }
+    draw(calm() ? 1 : 0)
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) { seen = true; io.disconnect(); play() }
+    }, { threshold: 0.35 })
+    io.observe(svg)
+    api.play = play
+    // إيقاف الحركة من الإعدادات يُظهر الدائرة مكتملة فورًا
+    api.sync = () => { if (calm()) { cancelAnimationFrame(raf); draw(1) } else if (!seen) draw(0) }
+    return api
+  })()
+
+  /* ---------- معلومات التواصل ---------- */
   const info = []
   if (waNumber()) info.push(`<li>واتساب: <a href="https://wa.me/${waNumber()}" target="_blank" rel="noopener"><bdi dir="ltr">+${waNumber()}</bdi></a></li>`)
   if (S.phone) info.push(`<li>هاتف: <a href="tel:${esc(S.phone.replace(/[^\d+]/g, ''))}"><bdi dir="ltr">${esc(S.phone)}</bdi></a></li>`)
   if (S.address) info.push(`<li>${esc(S.address)}</li>`)
   $('#contact-info').innerHTML = `<ul>${info.join('') || '<li>أضف معلومات التواصل من صفحة الإدارة.</li>'}</ul>`
 
-  /* ---------- لوحة الإعلانات أعلى الصفحة ---------- */
+  /* ---------- لوحة الإعلانات أعلى صفحة المتجر ---------- */
   const promo = (function () {
     const B = (window.STORE.banners || []).filter((b) => b && (b.title || b.image))
     const box = $('#promo'), track = $('#promo-track')
     const api = { index: 0, go() {}, sync() {} }
-    if (!B.length) return api
+    if (!box || !B.length) return api
     const target = (b) => {
       const [kind, id] = String(b.target || '').split(':')
       if (kind === 'item' && byId(id)) return { kind, id, items: [byId(id)] }
@@ -463,11 +562,11 @@
   })()
 
   /* ---------- شريط التنقل: كبسولة تنزلق إلى الرابط الذي تشير إليه أو القسم الذي تقرؤه ---------- */
-  const navbar = (() => {
+  ;(() => {
     const top = $('#topbar'), links = $('.links'), pill = links.querySelector('.pill')
     const items = [...links.querySelectorAll('a')], menuLinks = [...document.querySelectorAll('#menu-panel a')]
     const menuBtn = $('#menu-btn'), panel = $('#menu-panel')
-    let active = 'hero', hovered = null
+    let active = HOME, hovered = null, lock = 0
     function place(a, instant) {
       if (!a) { pill.style.opacity = 0; return }
       if (instant) pill.style.transition = 'none'
@@ -480,7 +579,7 @@
       const show = hovered || active
       items.forEach((a) => {
         a.classList.toggle('on', a.dataset.sec === show)
-        if (a.dataset.sec === active) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current')
+        if (a.dataset.sec === active) a.setAttribute('aria-current', PAGE === 'projects' && active === 'projects' ? 'page' : 'true'); else a.removeAttribute('aria-current')
       })
       menuLinks.forEach((a) => a.classList.toggle('on', a.dataset.sec === active))
       place(items.find((a) => a.dataset.sec === show), instant)
@@ -494,13 +593,12 @@
     links.addEventListener('pointerleave', () => { hovered = null; paint() })
 
     // القسم الظاهر في منتصف الشاشة هو الحالي، وأسفل الصفحة يعني «تواصل معنا»
-    let lock = 0
-    const secs = ['hero', 'catalog', 'how', 'contact'].map((id) => document.getElementById(id)).filter(Boolean)
+    const secs = ['hero', 'catalog', 'how', 'projects', 'contact'].map((id) => document.getElementById(id)).filter(Boolean)
     function track() {
       top.classList.toggle('scrolled', scrollY > 8)
       if (Date.now() < lock) return
       const mid = innerHeight * 0.4
-      let cur = scrollY < 40 ? 'hero' : active
+      let cur = scrollY < 40 ? HOME : active
       for (const el of secs) { const r = el.getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) cur = el.id }
       if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = 'contact'
       if (cur !== active) { active = cur; paint() }
@@ -524,11 +622,10 @@
     addEventListener('resize', () => paint(true))
     document.fonts?.ready.then(() => paint(true))
     paint(true); track()
-    return { paint }
   })()
 
   /* ---------- طريقة الطلب: البطاقات تدخل واحدة بعد الأخرى عند ظهور القسم ---------- */
-  {
+  if ($('#how')) {
     const how = $('#how')
     const io = new IntersectionObserver((es) => {
       if (es.some((e) => e.isIntersecting || e.boundingClientRect.top < 0)) { how.dataset.steps = '1'; io.disconnect() }
@@ -536,8 +633,18 @@
     io.observe(how)
   }
 
+  /* ---------- وضع المعاينة: الروابط بين الصفحتين تحتفظ بـ ?preview ---------- */
+  if (new URLSearchParams(location.search).has('preview')) {
+    document.querySelectorAll('a[href^="index.html"], a[href^="projects.html"]').forEach((a) => {
+      const [path, hash] = a.getAttribute('href').split('#')
+      a.setAttribute('href', `${path}?preview${hash ? `#${hash}` : ''}`)
+    })
+  }
+
   saveCart()
   saveCart.ready = true
   render()
   if (location.hash.startsWith('#item/')) openItem(decodeURIComponent(location.hash.slice(6)))
+  // رابط مشروع من صفحة المتجر: الانتقال إليه بعد رسم المشاريع
+  else if (location.hash.startsWith('#p-')) { const el = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (el) requestAnimationFrame(() => scrollToEl(el, -($('.top').offsetHeight + 12))) }
 })()

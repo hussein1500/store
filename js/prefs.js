@@ -24,7 +24,7 @@
     root.dataset.motion = prefs.motion === 'auto' ? (calmQ.matches ? 'reduce' : 'full') : prefs.motion
     root.dataset.size = prefs.size
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.content = theme === 'dark' ? '#0d0c18' : '#f4f3fa'
+    if (meta) meta.content = theme === 'dark' ? '#0e1013' : '#f4f2ec'
     listeners.forEach((f) => f(root.dataset))
   }
 

@@ -72,6 +72,16 @@ window.STORE = {
   ],
   "products": [
     {
+      "id": "pmxnqjf8p",
+      "name": "الو",
+      "cat": "boards",
+      "price": 0,
+      "stock": 6,
+      "art": "chip",
+      "desc": "",
+      "specs": {}
+    },
+    {
       "id": "pmxlorkk1",
       "name": "منتج جديد",
       "cat": "boards",

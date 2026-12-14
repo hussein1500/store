@@ -793,6 +793,7 @@ window.STORE = {
     }
   ],
   "checkout": {
-    "sendButton": "اطلب"
+    "sendButton": "اطلب",
+    "copyButton": "أطلب"
   }
 };

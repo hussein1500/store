@@ -6,7 +6,7 @@ window.STORE = {
     "phone": "",
     "address": "",
     "currency": "د.ع",
-    "deliveryFee": 5000,
+    "deliveryFee": 1000,
     "freeDeliveryFrom": 100000,
     "accent": "#5b4cf0"
   },
@@ -791,5 +791,6 @@ window.STORE = {
         "ورق مقوّى لرسم التدريج"
       ]
     }
-  ]
+  ],
+  "checkout": {}
 };

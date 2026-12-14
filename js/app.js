@@ -246,6 +246,18 @@
   const projHref = (p) => `projects.html#p-${encodeURIComponent(p.id)}`
   const kitLines = (p) => (p.materials || []).map((m) => ({ m, prod: byId(m.id), qty: Math.max(1, Math.floor(Number(m.qty)) || 1) }))
   const kitTotal = (p) => kitLines(p).filter(({ prod }) => prod && prod.stock > 0).reduce((a, { prod, qty }) => a + prod.price * qty, 0)
+  // القطع التي يملكها الزائر في كل مشروع، محفوظة على جهازه
+  let have = {}
+  try { have = JSON.parse(localStorage.getItem('have-parts')) || {} } catch { /* تخزين غير متاح */ }
+  const hasPart = (pid, id) => (have[pid] || []).includes(id)
+  function toggleHave(pid, id) {
+    const list = new Set(have[pid] || [])
+    if (list.has(id)) list.delete(id); else list.add(id)
+    have[pid] = [...list]
+    if (!have[pid].length) delete have[pid]
+    try { localStorage.setItem('have-parts', JSON.stringify(have)) } catch { /* تخزين غير متاح */ }
+  }
+  const needTotal = (p) => kitLines(p).filter(({ prod }) => prod && prod.stock > 0 && !hasPart(p.id, prod.id)).reduce((a, { prod, qty }) => a + prod.price * qty, 0)
   const kitMissing = (p) => kitLines(p).some(({ prod }) => !prod || prod.stock <= 0)
   // «٣ مواد»، «١١ مادة»: صيغة العدد بالعربية
   const partsLabel = (n) => n === 1 ? 'مادة واحدة' : n === 2 ? 'مادتان' : n <= 10 ? `${n} مواد` : `${n} مادة`
@@ -263,7 +275,9 @@
     if (!p) return
     let added = 0
     const missing = []
-    for (const { m, prod, qty } of kitLines(p)) {
+    const lines = kitLines(p).filter(({ prod }) => !prod || !hasPart(p.id, prod.id))
+    if (!lines.length) return toast('عندك كل مواد هذا المشروع')
+    for (const { m, prod, qty } of lines) {
       if (!prod || prod.stock <= 0) { missing.push(prod ? prod.name : (m.use || m.id)); continue }
       let k = 0
       while (k < qty && add(prod.id, true)) k++
@@ -309,6 +323,15 @@
     const d = t.dataset
     if ('add' in d) { if (add(d.add, true)) flash(t); else toast('هذه كل الكمية المتوفرة') }
     else if ('kit' in d) addKit(d.kit, t)
+    else if ('have' in d) {
+      const p = PROJECTS.find((x) => x.id === d.have); if (!p) return
+      toggleHave(p.id, d.part)
+      const box = $(`#p-${CSS.escape(p.id)}`)
+      box.querySelector('.mats').outerHTML = matsHtml(p)
+      box.querySelector('.p-buy').outerHTML = buyHtml(p)
+      box.querySelector(`[data-have][data-part="${CSS.escape(d.part)}"]`)?.focus()
+      box.querySelector('.p-buy .price')?.classList.add('tick')
+    }
     else if ('replay' in d) circuit.play()
     else if ('item' in d) openItem(d.item)
     else if ('go' in d) { view.cat = d.go; view.q = $('#q2').value = ''; render(); scrollToEl($('#catalog')) }
@@ -329,6 +352,13 @@
     else if ('slide' in d) promo.go(promo.index + Number(d.slide), true)
     else if ('close' in d) t.closest('dialog').close()
     else if ('q' in d) {
+      const row = t.closest('.line')
+      const removing = d.q === '0' || (d.q === '-1' && (cart[d.id] || 0) <= 1)
+      if (removing && row && !calm() && !row.classList.contains('leaving')) {
+        row.classList.add('leaving')
+        setTimeout(() => t.click(), 180)
+        return
+      }
       sent = false
       if (d.q === '0') delete cart[d.id]
       else {
@@ -371,16 +401,26 @@
   function matsHtml(p) {
     return `<ul class="mats">${kitLines(p).map(({ m, prod, qty }) => {
       if (!prod) return `<li class="mat is-gone"><span class="pic"></span><span class="mat-text"><b>${esc(m.use || m.id)}</b><small class="out">لم تعد في المتجر</small></span><span class="mat-end"><span class="mat-qty" dir="ltr">×${qty}</span></span></li>`
-      const out = prod.stock <= 0
-      return `<li class="mat${out ? ' is-out' : ''}" style="--c:${esc(catOf(prod).color)}">
+      const out = prod.stock <= 0, mine = hasPart(p.id, prod.id)
+      return `<li class="mat${out ? ' is-out' : ''}${mine ? ' is-have' : ''}" style="--c:${esc(catOf(prod).color)}">
         <span class="pic">${art(prod)}</span>
         <span class="mat-text"><button type="button" data-item="${esc(prod.id)}">${esc(prod.name)}</button>${m.use ? `<small>${esc(m.use)}</small>` : ''}${out ? '<small class="out">نفدت الكمية حاليًا</small>' : ''}</span>
-        <span class="mat-end"><span class="mat-qty" dir="ltr" aria-label="الكمية ${qty}">×${qty}</span><span class="price">${esc(fmt(prod.price * qty))}</span></span>
+        <span class="mat-end"><span class="mat-qty" dir="ltr" aria-label="الكمية ${qty}">×${qty}</span><span class="price">${esc(fmt(prod.price * qty))}</span>
+          <button type="button" class="have" data-have="${esc(p.id)}" data-part="${esc(prod.id)}" aria-pressed="${mine}" aria-label="عندي ${esc(prod.name)}">${check}عندي</button></span>
       </li>`
     }).join('')}</ul>`
   }
+  function buyHtml(p) {
+    const owned = kitLines(p).filter(({ prod }) => prod && hasPart(p.id, prod.id)).length, n = kitLines(p).length
+    const total = needTotal(p), short = kitMissing(p)
+    const label = owned ? 'تحتاج تشتري' : short ? 'مجموع المواد المتوفرة' : 'مجموع المواد'
+    return `<div class="p-buy" data-buy="${esc(p.id)}">
+            <p><span>${label}${owned ? ` <small>(عندك ${owned} من ${n})</small>` : ''}</span><span class="price">${esc(fmt(total))}</span></p>
+            <button class="btn" type="button" data-kit="${esc(p.id)}" ${total ? '' : 'disabled'}>${owned ? 'أضف ما ينقصك للسلة' : 'أضف كل المواد للسلة'}</button>
+          </div>`
+  }
   function projectHtml(p) {
-    const n = kitLines(p).length, total = kitTotal(p), short = kitMissing(p)
+    const n = kitLines(p).length
     const visual = p.featured
       ? '<div class="p-visual board" data-circuit><button class="link replay" type="button" data-replay>شغّل الدائرة من جديد</button></div>'
       : `<div class="p-visual collage" aria-hidden="true">${(p.show || kitLines(p).map(({ m }) => m.id)).map(byId).filter(Boolean).slice(0, 3).map((x) => `<span class="tile" style="--c:${esc(catOf(x).color)}">${art(x)}</span>`).join('')}</div>`
@@ -394,10 +434,7 @@
           <h3 class="mats-title">المواد المستخدمة</h3>
           ${matsHtml(p)}
           ${(p.extras || []).length ? `<div class="extras"><p>تحتاج أيضًا (غير متوفرة في المتجر):</p><ul>${p.extras.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-          <div class="p-buy">
-            <p><span>${short ? 'مجموع المواد المتوفرة' : 'مجموع المواد'}</span><span class="price">${esc(fmt(total))}</span></p>
-            <button class="btn" type="button" data-kit="${esc(p.id)}" ${total ? '' : 'disabled'}>أضف كل المواد للسلة</button>
-          </div>
+          ${buyHtml(p)}
         </div>
       </article>`
   }
@@ -406,6 +443,23 @@
     $('#p-jump').innerHTML = PROJECTS.map((p) => `<a href="#p-${esc(p.id)}"><b>${esc(p.title)}</b><small>${LEVELS[lvl(p)]} · <span class="price">${esc(fmt(kitTotal(p)))}</span></small></a>`).join('')
     const slot = $('[data-circuit]'), tpl = $('#circuit-tpl')
     if (slot && tpl) slot.prepend(tpl.content.cloneNode(true))
+
+    // شريط المشاريع يبرز المشروع الذي تقرؤه الآن
+    const jump = $('#p-jump')
+    const spy = new IntersectionObserver((es) => {
+      const hit = es.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+      if (!hit) return
+      jump.querySelectorAll('a').forEach((a) => {
+        const on = a.getAttribute('href') === `#${hit.target.id}`
+        if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current')
+        if (on) {
+          // حرّك الشريط وحده، لا الصفحة
+          const left = a.offsetLeft - (jump.clientWidth - a.offsetWidth) / 2
+          jump.scrollTo({ left, behavior: calm() ? 'auto' : 'smooth' })
+        }
+      })
+    }, { rootMargin: '-35% 0px -55% 0px', threshold: [0, 0.25, 0.5] })
+    document.querySelectorAll('#p-list .project').forEach((el) => spy.observe(el))
   }
 
   /* ---------- صورة الدائرة: تكتمل حين تظهر (الأسلاك تُرسم، المقاومة والليد ينزلان، الليد يضيء) ---------- */
@@ -617,6 +671,39 @@
   })()
 
   /* ---------- طريقة الطلب: البطاقات تدخل واحدة بعد الأخرى عند ظهور القسم ---------- */
+  /* ---------- قسم «طريقة الطلب»: محتواه من store.js ويُعدَّل من admin.html ---------- */
+  const HOW = window.STORE.how
+  if ($('#how') && HOW) {
+    const safeHref = (h) => (/^(#[\w-]*|projects\.html(#[\w-]*)?)$/.test(h || '') ? h : '#catalog')
+    const steps = (HOW.steps || []).filter((x) => x && (x.title || x.text))
+    let d = 0.65
+    const badge = (b) => { const html = `<span class="badge${b.green ? ' ok-b' : ''}" data-pop style="--d:${d.toFixed(2)}s">${esc(b.text)}</span>`; d += 0.3; return html }
+    $('#how .how-inner').innerHTML = `
+        <div class="how-intro">
+          ${HOW.kicker ? `<p class="kicker on-bench">${esc(HOW.kicker)}</p>` : ''}
+          <h2 id="how-title">${esc(HOW.title || 'طريقة الطلب')}</h2>
+          ${HOW.lead ? `<p class="how-lead">${esc(HOW.lead)}</p>` : ''}
+          ${HOW.button || HOW.note ? `<div class="how-cta">
+            ${HOW.button ? `<a class="btn" href="${esc(safeHref(HOW.target))}">${esc(HOW.button)}</a>` : ''}
+            ${HOW.note ? `<p>${esc(HOW.note)}</p>` : ''}
+          </div>` : ''}
+        </div>
+        <ol class="how-steps">${steps.map((x, i) => {
+          const bs = (x.badges || []).filter((b) => b && b.text)
+          const tags = bs.length > 1
+            ? `<span class="trail">${bs.map((b, j) => (j ? `<span class="arr" data-pop style="--d:${(d - 0.05).toFixed(2)}s" aria-hidden="true">←</span>` : '') + badge(b)).join('')}</span>`
+            : bs.map(badge).join('')
+          return `
+          <li class="step" style="--i:${i}">
+            <span class="num">${String(i + 1).padStart(2, '0')}</span>
+            <div class="step-body">
+              <div class="step-head"><h3>${esc(x.title || '')}</h3>${tags}</div>
+              ${x.text ? `<p>${esc(x.text)}</p>` : ''}
+            </div>
+          </li>`
+        }).join('')}</ol>`
+  }
+
   if ($('#how')) {
     const how = $('#how')
     const io = new IntersectionObserver((es) => {
@@ -632,6 +719,44 @@
       a.setAttribute('href', `${path}?preview${hash ? `#${hash}` : ''}`)
     })
   }
+
+  /* ---------- السلة على الجوال: اسحبها بإصبعك لتُغلق ---------- */
+  ;(function () {
+    const c = $('#cart'); if (!c) return
+    let x0 = 0, y0 = 0, t0 = 0, dx = 0, axis = null, down = false
+    c.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' || e.target.closest('input, textarea, select, button, a')) return
+      x0 = e.clientX; y0 = e.clientY; t0 = performance.now(); dx = 0; axis = null; down = true
+    })
+    c.addEventListener('pointermove', (e) => {
+      if (!down) return
+      const mx = e.clientX - x0, my = e.clientY - y0
+      if (!axis) {
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return
+        axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'
+        if (axis === 'x') { try { c.setPointerCapture(e.pointerId) } catch { /* لمسة غير حقيقية */ } c.style.transition = 'none' }
+      }
+      if (axis !== 'x') return
+      // السلة تنفتح من اليسار، فالسحب لليسار يغلقها. لليمين مقاومة خفيفة فقط
+      dx = mx < 0 ? mx : mx * 0.15
+      c.style.transform = `translateX(${dx}px)`
+    })
+    function end() {
+      if (!down) return
+      down = false
+      if (axis !== 'x') return
+      const speed = Math.abs(dx) / Math.max(1, performance.now() - t0)
+      c.style.transition = ''
+      if (dx < -c.offsetWidth * 0.3 || (dx < -20 && speed > 0.11)) {
+        c.style.transition = 'transform 200ms var(--ease-out), opacity 200ms var(--ease-out)'
+        c.style.transform = 'translateX(-100%)'
+        c.close()
+      } else c.style.transform = ''
+    }
+    c.addEventListener('pointerup', end)
+    c.addEventListener('pointercancel', end)
+    c.addEventListener('close', () => setTimeout(() => { c.style.transform = ''; c.style.transition = '' }, 220))
+  })()
 
   saveCart()
   saveCart.ready = true

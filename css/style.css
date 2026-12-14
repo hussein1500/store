@@ -415,3 +415,29 @@ dialog[open]::backdrop { opacity: 1; transition-duration: 220ms; }
 [data-motion=reduce] .how .step, [data-motion=reduce] [data-pop] { opacity: 1 !important; transform: none !important; }
 [data-motion=reduce] dialog, [data-motion=reduce] dialog[open] { transform: none; }
 @starting-style { [data-motion=reduce] dialog[open] { transform: none; } }
+
+/* ---------- التفاعل: «عندي هذه القطعة» في المشاريع ---------- */
+.mat-end { gap: 2px; }
+.have { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; min-height: 32px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--pill); background: transparent; color: var(--muted); font-size: .82rem; font-weight: 600; transition: border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 160ms var(--ease-out); }
+.have .ico { width: 0; opacity: 0; transition: width 150ms var(--ease-out), opacity 150ms var(--ease-out); }
+.have[aria-pressed=true] { border-color: var(--ink); color: var(--ink); }
+.have[aria-pressed=true] .ico { width: 1.1em; opacity: 1; }
+.have:active { transform: scale(.95); }
+.mat .pic, .mat-text, .mat .price, .mat-qty { transition: opacity 200ms var(--ease-out); }
+.mat.is-have .pic, .mat.is-have .mat-text, .mat.is-have .mat-qty { opacity: .5; }
+.mat.is-have .price { opacity: .5; text-decoration: line-through; }
+.p-buy small { font-size: .82rem; }
+.p-buy .price.tick { animation: tick 220ms var(--ease-out); }
+@keyframes tick { 40% { transform: scale(1.06); } }
+
+/* شريط المشاريع: المشروع الذي تقرؤه */
+.p-jump a { transition: border-color 200ms var(--ease-out), background-color 200ms var(--ease-out); }
+.p-jump a[aria-current] { border-color: var(--ink); background: var(--tint); }
+
+/* السلة: القطعة المحذوفة تختفي بنعومة، ورسالة الطلب تدخل بهدوء */
+.line { transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
+.line.leaving { opacity: 0; transform: translateX(-12px); }
+.ok { animation: ok-in 320ms var(--ease-out); }
+@keyframes ok-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+.cart { touch-action: pan-y; }
+@media (hover: hover) and (pointer: fine) { .have:hover { border-color: var(--ink); color: var(--ink); } }

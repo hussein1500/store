@@ -7,7 +7,7 @@
   const $ = (q) => document.querySelector(q)
   const byId = (id) => PRODUCTS.find((x) => x.id === id)
   const catOf = (x) => CATS.find((k) => k.id === x.cat) || { name: '', color: '#5f6b70' }
-  const PAGE = document.body.dataset.page === 'projects' ? 'projects' : 'store'
+  const PAGE = ['projects', 'orders'].includes(document.body.dataset.page) ? document.body.dataset.page : 'store'
   // «المشاريع الجاهزة» تُطفأ بالكامل من الإدارة: تختفي روابطها، وصفحتها تعيد الزائر إلى المتجر
   const SHOW_PROJECTS = S.showProjects !== false
   if (!SHOW_PROJECTS) {
@@ -17,9 +17,9 @@
       wrap.hidden = true
     })
   }
-  const HOME = PAGE === 'projects' ? 'projects' : 'hero'
+  const HOME = PAGE === 'store' ? 'hero' : PAGE
 
-  document.title = PAGE === 'projects' ? `المشاريع الجاهزة | ${S.name}` : `${S.name} | قطع إلكترونية`
+  document.title = PAGE === 'projects' ? `المشاريع الجاهزة | ${S.name}` : PAGE === 'orders' ? `طلباتي | ${S.name}` : `${S.name} | قطع إلكترونية`
   document.querySelectorAll('[data-name]').forEach((el) => { el.textContent = S.name })
 
   /* ---------- التمرير السلس: Lenis هو المحرك الوحيد (autoRaf)، ويُوقف من الإعدادات ---------- */
@@ -107,8 +107,8 @@
   const CO = Object.assign({
     nameLabel: 'الاسم', phoneLabel: 'رقم الهاتف', addressLabel: 'المحافظة والعنوان', notesLabel: 'ملاحظات (اختياري)',
     trust: 'الدفع عند الاستلام، ونؤكد طلبك معك عبر واتساب قبل التجهيز.',
-    sendButton: 'أرسل الطلب عبر واتساب', copyButton: 'انسخ نص الطلب',
-    sentMessage: 'فُتح واتساب ومعه رسالة طلبك. اضغط «إرسال» هناك لإتمام الطلب.'
+    sendButton: 'أرسل الطلب عبر واتساب', copyButton: 'أتمم الطلب',
+    sentMessage: 'فُتح واتساب ومعه رسالة طلبك. اضغط «إرسال» هناك، وتجد طلبك دائمًا في صفحة «طلباتي».'
   }, Object.fromEntries(Object.entries(window.STORE.checkout || {}).filter(([, v]) => typeof v === 'string' && v.trim())))
   // بيانات الزبون تُحفظ على جهازه، فلا يكتبها كل مرة
   const form = { name: '', phone: '', address: '', notes: '' }
@@ -146,7 +146,10 @@
   function renderCart() {
     const L = lines(), body = $('#cart-body')
     if (!L.length) {
-      body.innerHTML = '<p class="empty">سلتك فارغة.</p><button class="btn wide" type="button" data-close>تصفّح المنتجات</button>'
+      body.innerHTML = sent
+        ? `<div class="ok" role="status" tabindex="-1"><p><b>${check}تم إتمام الطلب</b></p><p>${esc(waNumber() ? CO.sentMessage : 'نُسخ نص طلبك. تجده دائمًا في صفحة «طلباتي».')}</p>
+            <div><a class="link" href="orders.html">طلباتي</a><button class="link" type="button" data-close>متابعة التسوّق</button></div></div>`
+        : '<p class="empty">سلتك فارغة.</p><button class="btn wide" type="button" data-close>تصفّح المنتجات</button><p class="hint" style="text-align:center;margin-top:10px"><a href="orders.html">طلباتي السابقة</a></p>'
       return
     }
     const t = totals(), num = waNumber()
@@ -170,23 +173,27 @@
         ${FIELDS.map(fieldHtml).join('')}
         ${CO.trust ? `<p class="trust">${esc(CO.trust)}</p>` : ''}
         <button class="btn wide" type="submit">${esc(num ? CO.sendButton : CO.copyButton)}</button>
-        ${sent ? `<div class="ok" role="status" tabindex="-1"><p>${esc(CO.sentMessage)}</p>
-          <div><button class="link" type="button" data-copy>${esc(CO.copyButton)}</button><button class="link" type="button" data-clear>أفرغ السلة</button></div></div>` : ''}
       </form>`
     const f = $('#order')
     for (const k of Object.keys(form)) f.elements[k].value = form[k]
   }
   function waNumber() { return String(S.whatsapp || '').replace(/\D/g, '').replace(/^00/, '') }
-  function orderText() {
+  // الطلب الحالي كسجل يُحفظ في «طلباتي»
+  function currentOrder() {
     const t = totals()
-    return [`طلب جديد من ${S.name}`, '', ...lines().map(({ prod, n }) => `• ${prod.name} × ${n} = ${fmt(prod.price * n)}`), '',
-      `التوصيل: ${t.fee ? fmt(t.fee) : 'مجاني'}`, `الإجمالي: ${fmt(t.total)}`, '',
-      `الاسم: ${form.name}`, `الهاتف: ${form.phone}`, `العنوان: ${form.address}`, ...(form.notes ? [`ملاحظات: ${form.notes}`] : []), '',
+    return { id: Date.now().toString(36), date: new Date().toISOString(), items: lines().map(({ prod, n }) => ({ id: prod.id, name: prod.name, price: prod.price, n })), fee: t.fee, total: t.total, name: form.name.trim(), phone: form.phone.trim(), address: form.address.trim(), notes: form.notes.trim() }
+  }
+  function orderText(o = currentOrder()) {
+    return [`طلب جديد من ${S.name}`, '', ...o.items.map((x) => `• ${x.name} × ${x.n} = ${fmt(x.price * x.n)}`), '',
+      `التوصيل: ${o.fee ? fmt(o.fee) : 'مجاني'}`, `الإجمالي: ${fmt(o.total)}`, '',
+      `الاسم: ${o.name}`, `الهاتف: ${o.phone}`, `العنوان: ${o.address}`, ...(o.notes ? [`ملاحظات: ${o.notes}`] : []), '',
       'السعر النهائي يؤكده المتجر قبل التجهيز.']
       .join('\n')
   }
-  async function copyOrder() {
-    try { await navigator.clipboard.writeText(orderText()); toast('نُسخ نص الطلب') } catch { toast('تعذّر النسخ في هذا المتصفح') }
+  const readOrders = () => { try { const a = JSON.parse(localStorage.getItem('orders')); return Array.isArray(a) ? a : [] } catch { return [] } }
+  const writeOrders = (a) => { try { localStorage.setItem('orders', JSON.stringify(a.slice(0, 50))) } catch { /* تخزين غير متاح */ } }
+  async function copyOrder(o) {
+    try { await navigator.clipboard.writeText(orderText(o)); toast('نُسخ نص الطلب'); return true } catch { toast('تعذّر النسخ في هذا المتصفح'); return false }
   }
   $('#cart').addEventListener('input', (e) => {
     const k = e.target.name
@@ -204,11 +211,14 @@
     const bad = FIELDS.find(([k]) => errs[k])
     if (bad) { $(`#f-${bad[0]}`).focus(); return }
     rememberCustomer()
-    const num = waNumber()
-    if (!num) { copyOrder(); return }
-    window.open(`https://wa.me/${num}?text=${encodeURIComponent(orderText())}`, '_blank', 'noopener')
+    const num = waNumber(), order = currentOrder()
+    writeOrders([order, ...readOrders()])
+    if (num) window.open(`https://wa.me/${num}?text=${encodeURIComponent(orderText(order))}`, '_blank', 'noopener')
+    else navigator.clipboard?.writeText(orderText(order)).catch(() => {})
+    cart = {}; saveCart()
     sent = true
     renderCart()
+    toast('تم إتمام الطلب')
     $('#cart .ok').focus()
   })
 
@@ -625,6 +635,43 @@
     return api
   })()
 
+  /* ---------- صفحة «طلباتي»: الطلبات السابقة المحفوظة على جهاز الزبون ---------- */
+  function drawOrders() {
+    const box = $('#o-list'); if (!box) return
+    const list = readOrders(), num = waNumber()
+    const when = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('ar-IQ-u-nu-latn', { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }
+    box.innerHTML = list.length ? list.map((o) => `
+      <article class="order" data-order="${esc(o.id)}">
+        <header class="o-head"><div><b>${esc(when(o.date))}</b><small>${o.items.reduce((a, x) => a + x.n, 0)} قطعة</small></div><span class="price">${esc(fmt(o.total))}</span></header>
+        <ul class="o-items">${o.items.map((x) => { const prod = byId(x.id); return `<li><span class="pic">${prod ? art(prod) : ''}</span><span>${esc(x.name)} <small dir="ltr">×${x.n}</small></span><span class="price">${esc(fmt(x.price * x.n))}</span></li>` }).join('')}</ul>
+        <p class="o-meta">التوصيل: ${o.fee ? esc(fmt(o.fee)) : 'مجاني'} · ${esc(o.name)} · ${esc(o.address)}</p>
+        <div class="o-actions">
+          <button class="btn" type="button" data-reorder="${esc(o.id)}">اطلبه مرة ثانية</button>
+          ${num ? `<button class="btn ghost" type="button" data-resend="${esc(o.id)}">أعد إرساله عبر واتساب</button>` : ''}
+          <button class="link" type="button" data-ocopy="${esc(o.id)}">انسخ النص</button>
+          <button class="link del" type="button" data-odel="${esc(o.id)}">احذف</button>
+        </div>
+      </article>`).join('')
+      : '<div class="o-empty"><p>لا توجد طلبات بعد.</p><a class="btn" href="index.html#catalog">تصفّح المنتجات</a></div>'
+  }
+  if ($('#o-list')) {
+    drawOrders()
+    $('#o-list').addEventListener('click', (e) => {
+      const t = e.target.closest('button'); if (!t) return
+      const d = t.dataset, id = d.reorder || d.resend || d.ocopy || d.odel
+      const o = readOrders().find((x) => x.id === id); if (!o) return
+      if (d.reorder) {
+        let added = 0; const missing = []
+        for (const x of o.items) { let k = 0; while (k < x.n && add(x.id, true)) k++; added += k; if (k < x.n) missing.push(x.name) }
+        if (!added) return toast('هذه القطع غير متوفرة الآن')
+        renderCart(); open($('#cart'))
+        if (missing.length) toast(`لم تُضف كل الكمية من: ${missing.join('، ')}`)
+      } else if (d.resend) window.open(`https://wa.me/${waNumber()}?text=${encodeURIComponent(orderText(o))}`, '_blank', 'noopener')
+      else if (d.ocopy) copyOrder(o)
+      else if (d.odel && confirm('حذف هذا الطلب من جهازك؟')) { writeOrders(readOrders().filter((x) => x.id !== id)); drawOrders(); toast('حُذف الطلب') }
+    })
+  }
+
   /* ---------- شريط التنقل: كبسولة تنزلق إلى الرابط الذي تشير إليه أو القسم الذي تقرؤه ---------- */
   ;(() => {
     const top = $('#topbar'), links = $('.links'), pill = links.querySelector('.pill')
@@ -643,7 +690,7 @@
       const show = hovered || active
       items.forEach((a) => {
         a.classList.toggle('on', a.dataset.sec === show)
-        if (a.dataset.sec === active) a.setAttribute('aria-current', PAGE === 'projects' && active === 'projects' ? 'page' : 'true'); else a.removeAttribute('aria-current')
+        if (a.dataset.sec === active) a.setAttribute('aria-current', PAGE !== 'store' && active === PAGE ? 'page' : 'true'); else a.removeAttribute('aria-current')
       })
       menuLinks.forEach((a) => a.classList.toggle('on', a.dataset.sec === active))
       place(items.find((a) => a.dataset.sec === show), instant)
@@ -657,7 +704,7 @@
     links.addEventListener('pointerleave', () => { hovered = null; paint() })
 
     // القسم الظاهر في منتصف الشاشة هو الحالي، وأسفل الصفحة يعني «تواصل معنا»
-    const secs = ['hero', 'catalog', 'how', 'projects', 'contact'].map((id) => document.getElementById(id)).filter(Boolean)
+    const secs = ['hero', 'catalog', 'how', 'projects', 'orders', 'contact'].map((id) => document.getElementById(id)).filter(Boolean)
     function track() {
       top.classList.toggle('scrolled', scrollY > 8)
       if (Date.now() < lock) return
@@ -732,7 +779,7 @@
 
   /* ---------- وضع المعاينة: الروابط بين الصفحتين تحتفظ بـ ?preview ---------- */
   if (new URLSearchParams(location.search).has('preview')) {
-    document.querySelectorAll('a[href^="index.html"], a[href^="projects.html"]').forEach((a) => {
+    document.querySelectorAll('a[href^="index.html"], a[href^="projects.html"], a[href^="orders.html"]').forEach((a) => {
       const [path, hash] = a.getAttribute('href').split('#')
       a.setAttribute('href', `${path}?preview${hash ? `#${hash}` : ''}`)
     })

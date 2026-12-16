@@ -441,3 +441,19 @@ dialog[open]::backdrop { opacity: 1; transition-duration: 220ms; }
 @keyframes ok-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 .cart { touch-action: pan-y; }
 @media (hover: hover) and (pointer: fine) { .have:hover { border-color: var(--ink); color: var(--ink); } }
+
+/* ---------- صفحة «طلباتي» ---------- */
+.o-list { display: grid; gap: 16px; }
+.order { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.o-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.o-head div { display: grid; line-height: 1.5; }
+.o-head small, .o-meta { color: var(--muted); font-size: .88rem; }
+.o-head .price { font-size: 1.3rem; }
+.o-items { list-style: none; padding: 0; display: grid; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.o-items li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 12px 8px 8px; background: var(--raised); }
+.o-items li + li { border-top: 1px solid var(--line); }
+.o-items .pic { width: 52px; border-radius: var(--r-sm); }
+.o-items small { color: var(--muted); }
+.o-actions { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.o-empty { display: grid; justify-items: center; gap: 14px; padding: 48px 16px; border: 1px dashed var(--line-2); border-radius: var(--r-lg); color: var(--muted); }
+.order { animation: ok-in 320ms var(--ease-out) both; }

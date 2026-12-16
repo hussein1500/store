@@ -8,7 +8,8 @@ window.STORE = {
     "currency": "د.ع",
     "deliveryFee": 1000,
     "freeDeliveryFrom": 100000,
-    "accent": "#5b4cf0"
+    "accent": "#5b4cf0",
+    "showProjects": false
   },
   "banners": [
     {

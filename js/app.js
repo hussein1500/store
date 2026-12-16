@@ -8,6 +8,15 @@
   const byId = (id) => PRODUCTS.find((x) => x.id === id)
   const catOf = (x) => CATS.find((k) => k.id === x.cat) || { name: '', color: '#5f6b70' }
   const PAGE = document.body.dataset.page === 'projects' ? 'projects' : 'store'
+  // «المشاريع الجاهزة» تُطفأ بالكامل من الإدارة: تختفي روابطها، وصفحتها تعيد الزائر إلى المتجر
+  const SHOW_PROJECTS = S.showProjects !== false
+  if (!SHOW_PROJECTS) {
+    if (PAGE === 'projects') { location.replace('index.html' + location.search); return }
+    document.querySelectorAll('a[href^="projects.html"]').forEach((a) => {
+      const wrap = a.parentElement && a.parentElement.tagName === 'P' && a.parentElement.children.length === 1 ? a.parentElement : a
+      wrap.hidden = true
+    })
+  }
   const HOME = PAGE === 'projects' ? 'projects' : 'hero'
 
   document.title = PAGE === 'projects' ? `المشاريع الجاهزة | ${S.name}` : `${S.name} | قطع إلكترونية`
@@ -95,19 +104,28 @@
     return { sub, fee, total: sub + fee }
   }
 
+  const CO = Object.assign({
+    nameLabel: 'الاسم', phoneLabel: 'رقم الهاتف', addressLabel: 'المحافظة والعنوان', notesLabel: 'ملاحظات (اختياري)',
+    trust: 'الدفع عند الاستلام، ونؤكد طلبك معك عبر واتساب قبل التجهيز.',
+    sendButton: 'أرسل الطلب عبر واتساب', copyButton: 'انسخ نص الطلب',
+    sentMessage: 'فُتح واتساب ومعه رسالة طلبك. اضغط «إرسال» هناك لإتمام الطلب.'
+  }, Object.fromEntries(Object.entries(window.STORE.checkout || {}).filter(([, v]) => typeof v === 'string' && v.trim())))
+  // بيانات الزبون تُحفظ على جهازه، فلا يكتبها كل مرة
   const form = { name: '', phone: '', address: '', notes: '' }
+  try { const saved = JSON.parse(localStorage.getItem('customer')) || {}; for (const k of ['name', 'phone', 'address']) if (typeof saved[k] === 'string') form[k] = saved[k] } catch { /* تخزين غير متاح */ }
+  const rememberCustomer = () => { try { localStorage.setItem('customer', JSON.stringify({ name: form.name.trim(), phone: form.phone.trim(), address: form.address.trim() })) } catch { /* تخزين غير متاح */ } }
   const FIELDS = [
-    ['name', 'الاسم', 'input', 'autocomplete="name"', (v) => v.trim().length >= 2 || 'اكتب اسمك'],
-    ['phone', 'رقم الهاتف', 'input', 'type="tel" inputmode="tel" autocomplete="tel" dir="ltr"', (v) => (/^\+?[\d\s-]+$/.test(v.trim()) && v.replace(/\D/g, '').length >= 7 && v.replace(/\D/g, '').length <= 15) || 'اكتب رقم هاتف صحيحًا'],
-    ['address', 'المحافظة والعنوان', 'textarea', 'rows="2" autocomplete="street-address"', (v) => v.trim().length >= 4 || 'اكتب المحافظة والمنطقة'],
-    ['notes', 'ملاحظات (اختياري)', 'input', '', () => true]
+    ['name', CO.nameLabel, 'input', 'autocomplete="name"', (v) => v.trim().length >= 2 || 'اكتب اسمك'],
+    ['phone', CO.phoneLabel, 'input', 'type="tel" inputmode="tel" autocomplete="tel" dir="ltr"', (v) => (/^\+?[\d\s-]+$/.test(v.trim()) && v.replace(/\D/g, '').length >= 7 && v.replace(/\D/g, '').length <= 15) || 'اكتب رقم هاتف صحيحًا'],
+    ['address', CO.addressLabel, 'textarea', 'rows="2" autocomplete="street-address"', (v) => v.trim().length >= 4 || 'اكتب المحافظة والمنطقة'],
+    ['notes', CO.notesLabel, 'input', '', () => true]
   ]
   const errs = {}
   let sent = false
   const fieldHtml = ([k, label, tag, attrs]) => {
     const e = errs[k], aria = e ? `aria-invalid="true" aria-describedby="e-${k}"` : ''
     const control = tag === 'textarea' ? `<textarea id="f-${k}" name="${k}" ${attrs} ${aria}></textarea>` : `<input id="f-${k}" name="${k}" ${attrs} ${aria}>`
-    return `<div class="field" data-field="${k}"><label for="f-${k}">${label}</label>${control}${e ? `<p class="err" id="e-${k}" role="alert">${esc(e)}</p>` : ''}</div>`
+    return `<div class="field" data-field="${k}"><label for="f-${k}">${esc(label)}</label>${control}${e ? `<p class="err" id="e-${k}" role="alert">${esc(e)}</p>` : ''}</div>`
   }
   function validate(k) {
     const rule = FIELDS.find((f) => f[0] === k)[4], r = rule(form[k])
@@ -150,11 +168,10 @@
       </div>
       <form class="form" id="order" novalidate>
         ${FIELDS.map(fieldHtml).join('')}
-        ${num ? '<p class="trust">الدفع عند الاستلام، ونؤكد طلبك معك عبر واتساب قبل التجهيز.</p>' : ''}
-        <button class="btn wide" type="submit">${num ? 'أرسل الطلب عبر واتساب' : 'انسخ نص الطلب'}</button>
-        ${num ? '' : '<p class="note">رقم واتساب المتجر غير مضاف بعد. أضفه من صفحة admin.html ليُرسل الطلب مباشرة.</p>'}
-        ${sent ? `<div class="ok" role="status" tabindex="-1"><p><b>فُتح واتساب ومعه رسالة طلبك.</b> اضغط «إرسال» هناك لإتمام الطلب.</p>
-          <div><button class="link" type="button" data-copy>انسخ نص الطلب</button><button class="link" type="button" data-clear>أفرغ السلة</button></div></div>` : ''}
+        ${CO.trust ? `<p class="trust">${esc(CO.trust)}</p>` : ''}
+        <button class="btn wide" type="submit">${esc(num ? CO.sendButton : CO.copyButton)}</button>
+        ${sent ? `<div class="ok" role="status" tabindex="-1"><p>${esc(CO.sentMessage)}</p>
+          <div><button class="link" type="button" data-copy>${esc(CO.copyButton)}</button><button class="link" type="button" data-clear>أفرغ السلة</button></div></div>` : ''}
       </form>`
     const f = $('#order')
     for (const k of Object.keys(form)) f.elements[k].value = form[k]
@@ -186,6 +203,7 @@
     FIELDS.forEach(([k]) => { validate(k); showField(k) })
     const bad = FIELDS.find(([k]) => errs[k])
     if (bad) { $(`#f-${bad[0]}`).focus(); return }
+    rememberCustomer()
     const num = waNumber()
     if (!num) { copyOrder(); return }
     window.open(`https://wa.me/${num}?text=${encodeURIComponent(orderText())}`, '_blank', 'noopener')
@@ -265,7 +283,7 @@
 
   // في نافذة المنتج: المشاريع التي تستخدم هذه القطعة
   function usedIn(x) {
-    const list = PROJECTS.filter((p) => (p.materials || []).some((m) => m.id === x.id))
+    const list = SHOW_PROJECTS ? PROJECTS.filter((p) => (p.materials || []).some((m) => m.id === x.id)) : []
     if (!list.length) return ''
     return `<div class="used-in"><p>يُستخدم في المشاريع الجاهزة:</p><ul>${list.map((p) => `<li><a href="${PAGE === 'projects' ? `#p-${encodeURIComponent(p.id)}` : projHref(p)}" data-proj-link>${esc(p.title)}</a></li>`).join('')}</ul></div>`
   }
@@ -386,7 +404,7 @@
   }
 
   /* ---------- بطاقة «المشاريع الجاهزة» في واجهة المتجر ---------- */
-  if ($('#teaser') && PROJECTS.length) {
+  if ($('#teaser') && PROJECTS.length && SHOW_PROJECTS) {
     $('#teaser-list').innerHTML = PROJECTS.slice(0, 3).map((p) => `
       <li><a href="${projHref(p)}">
         <span class="pic">${mainArt(p)}</span>
@@ -674,7 +692,7 @@
   /* ---------- قسم «طريقة الطلب»: محتواه من store.js ويُعدَّل من admin.html ---------- */
   const HOW = window.STORE.how
   if ($('#how') && HOW) {
-    const safeHref = (h) => (/^(#[\w-]*|projects\.html(#[\w-]*)?)$/.test(h || '') ? h : '#catalog')
+    const safeHref = (h) => (/^(#[\w-]*|projects\.html(#[\w-]*)?)$/.test(h || '') && (SHOW_PROJECTS || !/^projects/.test(h)) ? h : '#catalog')
     const steps = (HOW.steps || []).filter((x) => x && (x.title || x.text))
     let d = 0.65
     const badge = (b) => { const html = `<span class="badge${b.green ? ' ok-b' : ''}" data-pop style="--d:${d.toFixed(2)}s">${esc(b.text)}</span>`; d += 0.3; return html }

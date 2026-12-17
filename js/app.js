@@ -649,7 +649,6 @@
           <button class="btn" type="button" data-reorder="${esc(o.id)}">اطلبه مرة ثانية</button>
           ${num ? `<button class="btn ghost" type="button" data-resend="${esc(o.id)}">أعد إرساله عبر واتساب</button>` : ''}
           <button class="link" type="button" data-ocopy="${esc(o.id)}">انسخ النص</button>
-          <button class="link del" type="button" data-odel="${esc(o.id)}">احذف</button>
         </div>
       </article>`).join('')
       : '<div class="o-empty"><p>لا توجد طلبات بعد.</p><a class="btn" href="index.html#catalog">تصفّح المنتجات</a></div>'
@@ -658,7 +657,7 @@
     drawOrders()
     $('#o-list').addEventListener('click', (e) => {
       const t = e.target.closest('button'); if (!t) return
-      const d = t.dataset, id = d.reorder || d.resend || d.ocopy || d.odel
+      const d = t.dataset, id = d.reorder || d.resend || d.ocopy
       const o = readOrders().find((x) => x.id === id); if (!o) return
       if (d.reorder) {
         let added = 0; const missing = []
@@ -668,7 +667,6 @@
         if (missing.length) toast(`لم تُضف كل الكمية من: ${missing.join('، ')}`)
       } else if (d.resend) window.open(`https://wa.me/${waNumber()}?text=${encodeURIComponent(orderText(o))}`, '_blank', 'noopener')
       else if (d.ocopy) copyOrder(o)
-      else if (d.odel && confirm('حذف هذا الطلب من جهازك؟')) { writeOrders(readOrders().filter((x) => x.id !== id)); drawOrders(); toast('حُذف الطلب') }
     })
   }
 

@@ -2,7 +2,7 @@
 window.STORE = {
   "settings": {
     "name": "دائرة",
-    "whatsapp": "",
+    "whatsapp": "9647713857205",
     "phone": "",
     "address": "",
     "currency": "د.ع",
@@ -72,6 +72,26 @@ window.STORE = {
     }
   ],
   "products": [
+    {
+      "id": "pmxqqkjh5",
+      "name": "منتج جديد",
+      "cat": "boards",
+      "price": 0,
+      "stock": 0,
+      "art": "chip",
+      "desc": "",
+      "specs": {}
+    },
+    {
+      "id": "pmxqqka2u",
+      "name": "منتج جديد",
+      "cat": "sensors",
+      "price": 0,
+      "stock": 0,
+      "art": "chip",
+      "desc": "",
+      "specs": {}
+    },
     {
       "id": "pmxnqjf8p",
       "name": "الو",
